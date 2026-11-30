@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>競馬ミニゲーム（実験用）</title>
+<style>
+:root {
+--primary: #1a5f2a;
+--accent: #c9a227;
+--bg: #f0f4f0;
+--card: #ffffff;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+background: var(--bg);
+color: #222;
+line-height: 1.5;
+padding: 12px;
+max-width: 520px;
+margin: 0 auto;
+min-height: 100vh;
+}
+h1 {
+font-size: 1.25rem;
+text-align: center;
+margin-bottom: 8px;
+color: var(--primary);
+}
+.progress {
+text-align: center;
+font-size: 0.9rem;
+color: #555;
+margin-bottom: 12px;
+}
+.card {
+background: var(--card);
+border-radius: 14px;
+padding: 16px;
+margin-bottom: 14px;
+box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+}
+.horse-card {
+border: 2px solid #ddd;
+border-radius: 12px;
+padding: 14px;
+margin-bottom: 10px;
+position: relative;
+transition: border-color 0.2s;
+}
+.horse-card.hot {
+border-color: #e67e22;
+background: linear-gradient(to right, #fff8f0, #fff);
+}
+.horse-name {
+font-size: 1.2rem;
+font-weight: 700;
+margin-bottom: 6px;
+}
+.badge {
+display: inline-block;
+background: #e67e22;
+color: white;
+font-size: 0.78rem;
+padding: 2px 9px;
+border-radius: 12px;
+margin-left: 8px;
+vertical-align: middle;
+}
+.info-line {
+font-size: 0.9rem;
+color: #444;
+margin: 4px 0;
+}
+.eval {
+font-weight: 700;
+font-size: 1.1rem;
+}
+.eval.good { color: #27ae60; }
+.eval.mid { color: #f39c12; }
+.eval.bad { color: #c0392b; }
+.vs {
+text-align: center;
+font-weight: 700;
+color: #888;
+margin: 4px 0 8px;
+font-size: 1.1rem;
+}
+.question {
+font-size: 1.02rem;
+font-weight: 600;
+margin: 14px 0 8px;
+}
+.choice-btn {
+display: block;
+width: 100%;
+margin: 7px 0;
+padding: 13px 14px;
+text-align: left;
+background: #f7f7f7;
+color: #222;
+border: 2px solid #e0e0e0;
+border-radius: 10px;
+font-size: 0.98rem;
+cursor: pointer;
+}
+.choice-btn.selected {
+border-color: var(--primary);
+background: #e8f5e9;
+}
+.confidence {
+display: flex;
+gap: 6px;
+margin-top: 8px;
+}
+.conf-btn {
+flex: 1;
+padding: 10px 0;
+font-size: 0.95rem;
+background: #eee;
+color: #333;
+border: none;
+border-radius: 8px;
+cursor: pointer;
+}
+.conf-btn.selected {
+background: var(--primary);
+color: white;
+}
+.race-track {
+background: linear-gradient(#8bc34a, #689f38);
+border-radius: 12px;
+padding: 16px 10px 20px;
+margin: 12px 0;
+position: relative;
+overflow: hidden;
+height: 160px;
+}
+.lane {
+height: 50px;
+margin: 8px 0;
+position: relative;
+background: rgba(255,255,255,0.15);
+border-radius: 6px;
+}
+.horse-emoji {
+position: absolute;
+left: 0;
+font-size: 2.2rem;
+transition: left 0.05s linear;
+z-index: 2;
+}
+.finish-line {
+position: absolute;
+right: 12px;
+top: 10px;
+bottom: 10px;
+width: 6px;
+background: repeating-linear-gradient(
+to bottom,
+#fff 0px,
+#fff 8px,
+#222 8px,
+#222 16px
+);
+border-radius: 2px;
+}
+.race-label {
+position: absolute;
+left: 8px;
+top: 4px;
+font-size: 0.75rem;
+color: white;
+font-weight: 600;
+text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+}
+.result-area {
+text-align: center;
+padding: 10px 0 6px;
+font-size: 1.15rem;
+font-weight: 700;
+}
+.big-result {
+font-size: 1.4rem;
+color: var(--primary);
+margin: 6px 0;
+}
+button.main {
+width: 100%;
+padding: 14px;
+background: var(--primary);
+color: white;
+border: none;
+border-radius: 10px;
+font-size: 1.05rem;
+font-weight: 600;
+cursor: pointer;
+margin-top: 10px;
+}
+button.main:active { opacity: 0.9; }
+button.secondary {
+background: #666;
+color: white;
+border: none;
+border-radius: 8px;
+padding: 8px 14px;
+font-size: 0.9rem;
+}
+.hidden { display: none !important; }
+.end-screen {
+text-align: center;
+padding: 30px 16px;
+}
+.end-screen h2 { color: var(--primary); margin-bottom: 12px; }
+.exp-control {
+font-size: 0.8rem;
+color: #888;
+text-align: center;
+margin-top: 20px;
+}
+</style>
+</head>
+<body>
+
+<h1>競馬ミニゲーム</h1>
+<div class="progress" id="progressText">準備中...</div>
+
+<div class="card hidden" id="raceArea">
+<div id="horsesContainer"></div>
+
+<div id="predictionArea">
+<div class="question">① 次のレースで「連勝中の馬」は？</div>
+<button class="choice-btn" data-choice="win" onclick="selectChoice(this, 'pred')">勝つと思う</button>
+<button class="choice-btn" data-choice="lose" onclick="selectChoice(this, 'pred')">負けると思う</button>
+
+<div class="question">確信度（1＝あまり自信なし 〜 5＝かなり自信あり）</div>
+<div class="confidence">
+<button class="conf-btn" data-conf="1" onclick="selectConf(this)">1</button>
+<button class="conf-btn" data-conf="2" onclick="selectConf(this)">2</button>
+<button class="conf-btn" data-conf="3" onclick="selectConf(this)">3</button>
+<button class="conf-btn" data-conf="4" onclick="selectConf(this)">4</button>
+<button class="conf-btn" data-conf="5" onclick="selectConf(this)">5</button>
+</div>
+
+<div class="question">② もし実際に賭けるとしたら？</div>
+<button class="choice-btn" data-choice="hot" onclick="selectChoice(this, 'bet')">連勝中の馬に賭ける</button>
+<button class="choice-btn" data-choice="other" onclick="selectChoice(this, 'bet')">相手の馬に賭ける</button>
+<button class="choice-btn" data-choice="none" onclick="selectChoice(this, 'bet')">賭けない</button>
+
+<button class="main" onclick="submitPrediction()">予測を確定してはせ！</button>
+</div>
+
+<div id="resultArea" class="hidden">
+<div class="race-track" id="raceTrack">
+<div class="finish-line"></div>
+<div class="lane" id="lane0">
+<div class="race-label" id="label0"></div>
+<div class="horse-emoji" id="emoji0">🐎</div>
+</div>
+<div class="lane" id="lane1">
+<div class="race-label" id="label1"></div>
+<div class="horse-emoji" id="emoji1">🐎</div>
+</div>
+</div>
+<div class="result-area">
+<div id="resultText"></div>
+</div>
+<button class="main" id="nextBtn" onclick="nextTrial()">次のレースへ</button>
+</div>
+</div>
+
+<div class="card hidden" id="endScreen">
+<div class="end-screen">
+<h2>お疲れ様でした！</h2>
+<p>すべてのレースが終了しました。</p>
+<p style="margin-top:12px; font-size:0.95rem; color:#555;">ご協力ありがとうございました。</p>
+</div>
+</div>
+
+<div class="exp-control">
+<button class="secondary" onclick="location.reload()">最初からやり直す</button>
+</div>
+
+<script>
+// ===================== GAS送信先 =====================
+const GAS_URL = "https://script.google.com/macros/s/AKfycbxBqwU_kJ6BMo3dtDd_Bip-UqeDQFz955quPZqTeWXtnXcUvXL1eTZ9kM-xHpsRNy76/exec";
+
+// ===================== 定数 =====================
+const HORSE_NAMES = [
+"さくら", "はやて", "こころ", "ひかり", "あおば", "かぜ", "つき", "ゆめ",
+"たいよう", "しずく", "ほのお", "みどり", "あさひ", "なみ", "そら", "つばさ",
+"きんいろ", "しろくま", "らいてん", "おうごん", "ブルースカイ", "レッドスター"
+];
+const COLORS = ["赤", "青", "緑", "黄", "紫", "白", "黒", "ピンク"];
+const FATHER_MOTHER = ["強かった", "かなり強かった", "普通", "やや弱かった", "弱かった"];
+const EVALS = ["◎", "○", "△", "×"];
+const EVAL_CLASS = { "◎": "good", "○": "good", "△": "mid", "×": "bad" };
+
+const TRIAL_PLAN = [
+{ level: "low", streak: 4 },
+{ level: "low", streak: 3 },
+{ level: "mid", streak: 4 },
+{ level: "mid", streak: 5 },
+{ level: "high", streak: 3 },
+{ level: "high", streak: 4 }
+];
+
+// ===================== 状態 =====================
+let trialIndex = -1;
+let currentHorses = [];
+let hotHorseIndex = 0;
+let predChoice = null;
+let betChoice = null;
+let confidence = null;
+let logData = [];
+let isRacing = false;
+
+// ===================== ユーティリティ =====================
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+function generatePastResults(streak = 0, isHot = false) {
+let results = [];
+for (let i = 0; i < 5; i++) {
+if (isHot && i < streak) {
+results.push("1着");
+} else {
+const r = Math.random();
+if (r < 0.22) results.push("1着");
+else if (r < 0.42) results.push("2着");
+else if (r < 0.60) results.push("3着");
+else results.push(randInt(4, 10) + "着");
+}
+}
+return results.reverse();
+}
+
+function generateHorse(isHot = false, streak = 0) {
+const name = rand(HORSE_NAMES);
+const number = randInt(1, 8);
+const color = rand(COLORS);
+const weight = randInt(445, 515);
+const father = rand(FATHER_MOTHER);
+const mother = rand(FATHER_MOTHER);
+const jockey = rand(EVALS);
+const training = rand(EVALS);
+const past = generatePastResults(streak, isHot);
+return { name, number, color, weight, father, mother, jockey, training, past, isHot, streak };
+}
+
+// ===================== データ送信 =====================
+function sendToSheet(data) {
+fetch(GAS_URL, {
+method: "POST",
+mode: "no-cors",
+headers: { "Content-Type": "text/plain" },
+body: JSON.stringify(data)
+}).catch(err => console.log("送信エラー（無視して続行）", err));
+}
+
+// ===================== 進行管理 =====================
+function nextTrial() {
+trialIndex++;
+if (trialIndex >= TRIAL_PLAN.length) {
+showEndScreen();
+return;
+}
+startTrial();
+}
+
+function startTrial() {
+predChoice = null;
+betChoice = null;
+confidence = null;
+isRacing = false;
+
+document.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+document.querySelectorAll('.conf-btn').forEach(b => b.classList.remove('selected'));
+
+const plan = TRIAL_PLAN[trialIndex];
+const level = plan.level;
+const streak = plan.streak;
+
+const levelName = { low: "低情報", mid: "中情報", high: "高情報" }[level];
+document.getElementById('progressText').textContent =
+`レース ${trialIndex + 1} / ${TRIAL_PLAN.length}　（${levelName}条件）`;
+
+const hot = generateHorse(true, streak);
+const other = generateHorse(false, 0);
+
+if (Math.random() > 0.5) {
+currentHorses = [hot, other];
+hotHorseIndex = 0;
+} else {
+currentHorses = [other, hot];
+hotHorseIndex = 1;
+}
+
+renderHorses(level);
+document.getElementById('raceArea').classList.remove('hidden');
+document.getElementById('predictionArea').classList.remove('hidden');
+document.getElementById('resultArea').classList.add('hidden');
+document.getElementById('endScreen').classList.add('hidden');
+}
+
+function renderHorses(level) {
+const container = document.getElementById('horsesContainer');
+container.innerHTML = '';
+
+currentHorses.forEach((h, idx) => {
+const div = document.createElement('div');
+div.className = 'horse-card' + (h.isHot ? ' hot' : '');
+
+let html = `<div class="horse-name">${h.number}番 ${h.name}`;
+if (h.isHot && h.streak > 0) {
+html += `<span class="badge">${h.streak}連勝中</span>`;
+}
+html += `</div>`;
+
+if (level === 'low') {
+html += `<div class="info-line">色：${h.color}</div>`;
+}
+if (level === 'mid' || level === 'high') {
+html += `<div class="info-line">馬体重：${h.weight} kg</div>`;
+html += `<div class="info-line">血統：父は${h.father}／母は${h.mother}</div>`;
+}
+if (level === 'high') {
+html += `<div class="info-line">過去5走：${h.past.join(' → ')}</div>`;
+html += `<div class="info-line">騎手：<span class="eval ${EVAL_CLASS[h.jockey]}">${h.jockey}</span></div>`;
+html += `<div class="info-line">調教評価：<span class="eval ${EVAL_CLASS[h.training]}">${h.training}</span></div>`;
+}
+
+div.innerHTML = html;
+container.appendChild(div);
+
+if (idx === 0) {
+const vs = document.createElement('div');
+vs.className = 'vs';
+vs.textContent = 'VS';
+container.appendChild(vs);
+}
+});
+}
+
+// ===================== 選択 =====================
+function selectChoice(btn, type) {
+const selector = type === 'pred'
+? '#predictionArea .choice-btn[data-choice="win"], #predictionArea .choice-btn[data-choice="lose"]'
+: '#predictionArea .choice-btn[data-choice="hot"], #predictionArea .choice-btn[data-choice="other"], #predictionArea .choice-btn[data-choice="none"]';
+
+document.querySelectorAll(selector).forEach(b => b.classList.remove('selected'));
+btn.classList.add('selected');
+
+if (type === 'pred') predChoice = btn.dataset.choice;
+else betChoice = btn.dataset.choice;
+}
+
+function selectConf(btn) {
+document.querySelectorAll('.conf-btn').forEach(b => b.classList.remove('selected'));
+btn.classList.add('selected');
+confidence = parseInt(btn.dataset.conf);
+}
+
+// ===================== 予測確定 → レースアニメ =====================
+function submitPrediction() {
+if (!predChoice || !betChoice || confidence === null) {
+alert('すべての項目を選択してください');
+return;
+}
+if (isRacing) return;
+isRacing = true;
+
+const hotWins = Math.random() < 0.48;
+const winnerIdx = hotWins ? hotHorseIndex : 1 - hotHorseIndex;
+const plan = TRIAL_PLAN[trialIndex];
+
+// ログ保存
+const trialData = {
+trial: trialIndex + 1,
+level: plan.level,
+streak: plan.streak,
+pred: predChoice,
+confidence: confidence,
+bet: betChoice,
+hotWon: hotWins,
+winnerNumber: currentHorses[winnerIdx].number,
+hotHorsePosition: hotHorseIndex,
+horses: currentHorses
+};
+logData.push(trialData);
+
+// ★ここでスプレッドシートに送信
+sendToSheet(trialData);
+
+// 画面切替
+document.getElementById('predictionArea').classList.add('hidden');
+document.getElementById('resultArea').classList.remove('hidden');
+document.getElementById('resultText').innerHTML = 'レース開始！';
+document.getElementById('nextBtn').classList.add('hidden');
+
+document.getElementById('label0').textContent = currentHorses[0].number + '番 ' + currentHorses[0].name;
+document.getElementById('label1').textContent = currentHorses[1].number + '番 ' + currentHorses[1].name;
+
+const e0 = document.getElementById('emoji0');
+const e1 = document.getElementById('emoji1');
+e0.style.left = '0px';
+e1.style.left = '0px';
+e0.textContent = '🐎';
+e1.textContent = '🐎';
+
+runRaceAnimation(winnerIdx);
+}
+
+function runRaceAnimation(winnerIdx) {
+const trackWidth = document.getElementById('raceTrack').clientWidth - 50;
+const e0 = document.getElementById('emoji0');
+const e1 = document.getElementById('emoji1');
+
+let pos0 = 0;
+let pos1 = 0;
+const speed0 = winnerIdx === 0 ? 2.8 + Math.random() * 0.6 : 2.1 + Math.random() * 0.5;
+const speed1 = winnerIdx === 1 ? 2.8 + Math.random() * 0.6 : 2.1 + Math.random() * 0.5;
+
+let frame = 0;
+const timer = setInterval(() => {
+frame++;
+pos0 += speed0 * (frame > 40 ? 1.15 : 1);
+pos1 += speed1 * (frame > 40 ? 1.15 : 1);
+
+e0.style.transform = `translateY(${Math.sin(frame * 0.4) * 3}px)`;
+e1.style.transform = `translateY(${Math.sin(frame * 0.4 + 1) * 3}px)`;
+
+e0.style.left = Math.min(pos0, trackWidth) + 'px';
+e1.style.left = Math.min(pos1, trackWidth) + 'px';
+
+if (pos0 >= trackWidth || pos1 >= trackWidth) {
+clearInterval(timer);
+if (winnerIdx === 0) {
+e0.style.left = trackWidth + 'px';
+e0.textContent = '🏆🐎';
+} else {
+e1.style.left = trackWidth + 'px';
+e1.textContent = '🏆🐎';
+}
+
+const winner = currentHorses[winnerIdx];
+document.getElementById('resultText').innerHTML =
+`<div class="big-result">${winner.number}番 ${winner.name} の勝利！</div>`;
+document.getElementById('nextBtn').classList.remove('hidden');
+isRacing = false;
+}
+}, 30);
+}
+
+function showEndScreen() {
+document.getElementById('raceArea').classList.add('hidden');
+document.getElementById('endScreen').classList.remove('hidden');
+document.getElementById('progressText').textContent = '終了';
+console.log('=== 全データ ===', logData);
+}
+
+// 最初のレースを開始
+nextTrial();
+</script>
+</body>
+</html>
