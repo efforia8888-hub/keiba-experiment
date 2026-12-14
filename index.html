@@ -247,15 +247,6 @@ cursor: pointer;
 margin-top: 10px;
 }
 button.main:active { opacity: 0.9; }
-button.secondary {
-background: #666;
-color: white;
-border: none;
-border-radius: 8px;
-padding: 8px 14px;
-font-size: 0.9rem;
-cursor: pointer;
-}
 .hidden { display: none !important; }
 .end-screen {
 text-align: center;
@@ -271,12 +262,6 @@ border-radius: 8px;
 font-weight: 700;
 margin-top: 14px;
 font-size: 0.95rem;
-}
-.exp-control {
-font-size: 0.8rem;
-color: #888;
-text-align: center;
-margin-top: 20px;
 }
 </style>
 </head>
@@ -354,10 +339,6 @@ margin-top: 20px;
 </div>
 </div>
 
-<div class="exp-control">
-<button class="secondary" onclick="resetExperiment()">最初からやり直す</button>
-</div>
-
 <script>
 // ===================== GAS送信先 =====================
 const GAS_URL = "https://script.google.com/macros/s/AKfycbxBqwU_kJ6BMo3dtDd_Bip-UqeDQFz955quPZqTeWXtnXcUvXL1eTZ9kM-xHpsRNy76/exec";
@@ -427,13 +408,6 @@ window.addEventListener('DOMContentLoaded', () => {
 const savedId = sessionStorage.getItem('keiba_participant_id');
 document.getElementById('participantIdInput').value = savedId || generateParticipantId();
 });
-
-function resetExperiment() {
-if (confirm('最初からやり直しますか？（新しい参加者IDが発行されます）')) {
-sessionStorage.removeItem('keiba_participant_id');
-location.reload();
-}
-}
 
 // ===================== ユーティリティ =====================
 function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
