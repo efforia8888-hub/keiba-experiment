@@ -33,6 +33,7 @@ text-align: center;
 font-size: 0.9rem;
 color: #555;
 margin-bottom: 12px;
+font-weight: 600;
 }
 .card {
 background: var(--card);
@@ -292,7 +293,7 @@ margin-top: 20px;
 <div class="id-box">
 <label for="participantIdInput">参加者ID（自動発行）</label>
 <input type="text" id="participantIdInput" placeholder="例: P_001">
-<div class="id-note">※自動的にIDが割り振られています。指定のIDがある場合は書き換えてください。</div>
+<div class="id-note">※最初に一度確認・入力すれば、全15問の終了まで自動的にこのIDで記録されます。</div>
 </div>
 <button class="main" onclick="startExperiment()">実験を開始する</button>
 </div>
@@ -354,7 +355,7 @@ margin-top: 20px;
 </div>
 
 <div class="exp-control">
-<button class="secondary" onclick="if(confirm('最初からやり直しますか？')) location.reload()">最初からやり直す</button>
+<button class="secondary" onclick="resetExperiment()">最初からやり直す</button>
 </div>
 
 <script>
@@ -372,21 +373,17 @@ const FATHER_MOTHER = ["強かった", "かなり強かった", "普通", "や�
 const EVALS = ["◎", "○", "△", "×"];
 const EVAL_CLASS = { "◎": "good", "○": "good", "△": "mid", "×": "bad" };
 
-// 情報量ごとに5問ずつ（計15問）のベース定義
 const BASE_TRIAL_PLAN = [
-// 低情報 5問
 { level: "low", streak: 3 },
 { level: "low", streak: 3 },
 { level: "low", streak: 4 },
 { level: "low", streak: 4 },
 { level: "low", streak: 5 },
-// 中情報 5問
 { level: "mid", streak: 3 },
 { level: "mid", streak: 3 },
 { level: "mid", streak: 4 },
 { level: "mid", streak: 4 },
 { level: "mid", streak: 5 },
-// 高情報 5問
 { level: "high", streak: 3 },
 { level: "high", streak: 3 },
 { level: "high", streak: 4 },
@@ -406,7 +403,7 @@ let confidence = null;
 let logData = [];
 let isRacing = false;
 
-// ===================== 初期化（ID生成） =====================
+// ===================== ID管理 =====================
 function generateParticipantId() {
 const now = new Date();
 const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -419,15 +416,29 @@ randStr += chars.charAt(Math.floor(Math.random() * chars.length));
 return `P_${mm}${dd}_${randStr}`;
 }
 
+function getActiveParticipantId() {
+return participantId
+|| sessionStorage.getItem('keiba_participant_id')
+|| document.getElementById('participantIdInput').value.trim()
+|| "ID未設定";
+}
+
 window.addEventListener('DOMContentLoaded', () => {
-document.getElementById('participantIdInput').value = generateParticipantId();
+const savedId = sessionStorage.getItem('keiba_participant_id');
+document.getElementById('participantIdInput').value = savedId || generateParticipantId();
 });
+
+function resetExperiment() {
+if (confirm('最初からやり直しますか？（新しい参加者IDが発行されます）')) {
+sessionStorage.removeItem('keiba_participant_id');
+location.reload();
+}
+}
 
 // ===================== ユーティリティ =====================
 function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
 
-// 配列をランダムにシャッフル（Fisher-Yates）
 function shuffleArray(array) {
 const arr = [...array];
 for (let i = arr.length - 1; i > 0; i--) {
@@ -443,10 +454,8 @@ for (let i = 0; i < 5; i++) {
 if (isHot && i < streak) {
 results.push("1着");
 } else if (isHot && i === streak) {
-// 連勝数が指定より増えないよう、streakの1つ前は2着以下にする
 results.push(randInt(2, 6) + "着");
 } else {
-// 連勝中でない馬が直近で偶然連勝しないよう、直近2走は1着を避ける
 if (!isHot && i < 2) {
 const r = Math.random();
 if (r < 0.35) results.push("2着");
@@ -495,6 +504,8 @@ alert("参加者IDを入力してください。");
 return;
 }
 participantId = inputVal;
+sessionStorage.setItem('keiba_participant_id', participantId);
+
 shuffledTrials = shuffleArray(BASE_TRIAL_PLAN);
 trialIndex = -1;
 logData = [];
@@ -518,6 +529,9 @@ betChoice = null;
 confidence = null;
 isRacing = false;
 
+const currentId = getActiveParticipantId();
+participantId = currentId;
+
 document.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
 document.querySelectorAll('.conf-btn').forEach(b => b.classList.remove('selected'));
 
@@ -527,12 +541,11 @@ const streak = plan.streak;
 
 const levelName = { low: "低情報", mid: "中情報", high: "高情報" }[level];
 document.getElementById('progressText').textContent =
-`ID: ${participantId} ｜ レース ${trialIndex + 1} / ${shuffledTrials.length}（${levelName}）`;
+`ID: ${currentId} ｜ レース ${trialIndex + 1} / ${shuffledTrials.length}（${levelName}）`;
 
 const hot = generateHorse(true, streak);
 const other = generateHorse(false, 0);
 
-// 連勝馬と相手馬の名前・馬番が被らないように調整
 while (other.name === hot.name) {
 other.name = rand(HORSE_NAMES);
 }
@@ -625,10 +638,11 @@ isRacing = true;
 const hotWins = Math.random() < 0.48;
 const winnerIdx = hotWins ? hotHorseIndex : 1 - hotHorseIndex;
 const plan = shuffledTrials[trialIndex];
+const currentId = getActiveParticipantId();
 
-// ログ保存（被験者IDを含む）
+// 全試行で必ずIDを付与して記録
 const trialData = {
-participantId: participantId,
+participantId: currentId,
 trial: trialIndex + 1,
 level: plan.level,
 streak: plan.streak,
@@ -706,10 +720,11 @@ isRacing = false;
 }
 
 function showEndScreen() {
+const currentId = getActiveParticipantId();
 document.getElementById('raceArea').classList.add('hidden');
 document.getElementById('endScreen').classList.remove('hidden');
 document.getElementById('progressText').textContent = '終了';
-document.getElementById('endIdDisplay').textContent = `あなたの参加者ID: ${participantId}`;
+document.getElementById('endIdDisplay').textContent = `あなたの参加者ID: ${currentId}`;
 console.log('=== 全データ ===', logData);
 }
 </script>
