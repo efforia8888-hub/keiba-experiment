@@ -212,6 +212,8 @@ border-radius: 6px;
 position: absolute;
 left: 0;
 font-size: 2.2rem;
+line-height: 1.2;
+white-space: nowrap;
 transition: left 0.05s linear;
 z-index: 2;
 transform: scaleX(-1);
@@ -699,11 +701,12 @@ e1.style.left = Math.min(pos1, trackWidth) + 'px';
 
 if (pos0 >= trackWidth || pos1 >= trackWidth) {
 clearInterval(timer);
+const goalLeft = Math.max(0, trackWidth - 42) + 'px';
 if (winnerIdx === 0) {
-e0.style.left = trackWidth + 'px';
+e0.style.left = goalLeft;
 e0.textContent = '🏆🐎';
 } else {
-e1.style.left = trackWidth + 'px';
+e1.style.left = goalLeft;
 e1.textContent = '🏆🐎';
 }
 
